@@ -19,17 +19,17 @@ export const Navbar = () => {
           <div className="logo-badge">S</div>
           <div>
             <span className="brand-title">SplitSmart</span>
-            <span style={{ fontSize: '0.65rem', color: 'var(--accent)', display: 'block', fontWeight: 700, letterSpacing: '0.08em' }}>PHASE 2 · REACT</span>
           </div>
         </Link>
 
         <div className="nav-links">
           {isAuthenticated ? (
             <>
-              <Link to="/" className="btn btn-outline btn-sm">
+              <Link to="/dashboard" className="btn btn-outline btn-sm">
                 <Layers size={15} />
                 <span>My Groups</span>
               </Link>
+              <Link className="btn btn-outline btn-sm" to="/expenses">Expenses</Link>
               <div className="user-pill">
                 <div className="user-avatar">
                   {user.name ? user.name.charAt(0).toUpperCase() : 'U'}

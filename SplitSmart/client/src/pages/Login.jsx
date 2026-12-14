@@ -22,7 +22,7 @@ export const Login = () => {
       setLoading(true);
       setError('');
       await login(email, password);
-      navigate('/');
+      navigate('/dashboard');
     } catch (err) {
       setError(err.message || 'Invalid email or password');
     } finally {

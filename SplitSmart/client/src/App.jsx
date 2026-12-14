@@ -1,3 +1,5 @@
+import { ExpenseHistory } from "./pages/ExpenseHistory";
+import { Landing } from "./pages/Landing";
 import React from "react";
 import {
   BrowserRouter,
@@ -22,6 +24,7 @@ function App() {
     <BrowserRouter>
       <AuthProvider>
         <Routes>
+          <Route path="/" element={<Landing />} />
           {/* Shared layout */}
           <Route element={<AppLayout />}>
 
@@ -33,7 +36,8 @@ function App() {
 
             {/* Protected routes */}
             <Route element={<ProtectedRoute />}>
-              <Route index element={<Dashboard />} />
+              <Route path="dashboard" element={<Dashboard />} />
+              <Route path="expenses" element={<ExpenseHistory />} />
 
               <Route
                 path="groups/:id"

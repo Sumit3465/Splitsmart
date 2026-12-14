@@ -3,7 +3,13 @@ import { Link } from 'react-router-dom';
 import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { CreateGroupModal } from '../components/CreateGroupModal';
-import { Plus, Users, ArrowUpRight, DollarSign, Receipt, Sparkles } from 'lucide-react';
+import { Plus, Users, ArrowUpRight, Wallet, Receipt, Search } from "lucide-react";
+import { LoadingSpinner } from "../components/LoadingSpinner";
+import "./dashboard.css";
+
+const format = new Intl.NumberFormat("en-IN", { style:"currency", currency:"INR" });
+const money = cents => format.format(cents / 100);
+const idOf = entry => entry?._id ?? entry;
 
 export const Dashboard = () => {
   const { user } = useAuth();
@@ -34,153 +40,77 @@ export const Dashboard = () => {
     fetchDashboardData();
   }, []);
 
-  const totalSpentAcrossGroups = expenses.reduce((sum, exp) => sum + (Number(exp.amount) || 0), 0);
+  const [query, setQuery] = useState('');
+  if (loading) return <LoadingSpinner message="Loading your groups…" />;
+  if (error) return <div role="alert" className="main-content">
+    <p className="alert alert-error">{error}</p>
+    <button className="btn btn-outline" onClick={fetchDashboardData}>Retry</button>
+  </div>;
 
-  return (
-    <div className="main-content">
-      <div className="hero-card">
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--accent)', fontSize: '0.82rem', fontWeight: 700, letterSpacing: '0.05em' }}>
-            <Sparkles size={16} />
-            <span>COMMAND CENTER</span>
-          </div>
-          <h1 style={{ fontSize: '2rem', marginTop: '6px' }}>Hello, {user?.name || 'Friend'} 👋</h1>
-          <p style={{ color: 'var(--text-muted)', marginTop: '4px' }}>
-            Track group expenses, calculate transparent splits, and settle balances in fewer steps.
-          </p>
+  const totals = new Map();
+  let total = 0, paid = 0;
+  for (const expense of expenses) {
+    const id = idOf(expense.group);
+    const amount = Math.round(expense.amount * 100);
+    total += amount;
+    if (idOf(expense.paidBy) === user._id) paid += amount;
+    const sum = totals.get(id) || { count: 0, amount: 0 };
+    totals.set(id, { count: sum.count + 1, amount: sum.amount + amount });
+  }
+  const matches = groups.filter(g => g.name.toLowerCase().includes(query.trim().toLowerCase()));
+  const stats = [
+    [Wallet, 'Total group spend', money(total)],
+    [Receipt, 'You paid', money(paid)],
+    [Users, 'Groups', groups.length]
+  ];
+
+  return <div className="overview">
+    <header className="ov-row">
+      <div><small>OVERVIEW</small><h1>Hi, {user.name.split(' ')[0]}!</h1></div>
+      <button className="btn btn-primary" onClick={() => setIsModalOpen(true)}>
+        <Plus size={18}/> Create group
+      </button>
+    </header>
+    <section className="ov-stats" aria-label="All-time totals">
+      {stats.map(([Icon, label, value]) => <div key={label}>
+        <span><Icon size={19}/>{label}</span><strong>{value}</strong>
+      </div>)}
+    </section>
+    <div className="ov-columns">
+      <section>
+        <div className="ov-row">
+          <h2>My groups</h2>
+          {groups.length > 0 && <label className="ov-search">
+            <Search size={16}/><input type="search" aria-label="Search groups" placeholder="Search groups"
+              value={query} onChange={e => setQuery(e.target.value)}/>
+          </label>}
         </div>
-        <button onClick={() => setIsModalOpen(true)} className="btn btn-primary">
-          <Plus size={18} />
-          <span>Create Group</span>
-        </button>
-      </div>
-
-      {error && (
-        <div className="alert alert-error">
-          <span>{error}</span>
-        </div>
-      )}
-
-      {/* Snapshot Cards */}
-      <div className="grid-3" style={{ marginBottom: '32px' }}>
-        <div className="card">
-          <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-faint)', fontSize: '0.8rem', fontWeight: 700 }}>
-            <span>ACTIVE GROUPS</span>
-            <Users size={16} />
-          </div>
-          <div style={{ fontSize: '2rem', fontWeight: 800, marginTop: '10px', fontFamily: 'var(--font-mono)' }}>
-            {groups.length}
-          </div>
-        </div>
-
-        <div className="card">
-          <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-faint)', fontSize: '0.8rem', fontWeight: 700 }}>
-            <span>TOTAL EXPENSES LOGGED</span>
-            <Receipt size={16} />
-          </div>
-          <div style={{ fontSize: '2rem', fontWeight: 800, marginTop: '10px', fontFamily: 'var(--font-mono)' }}>
-            {expenses.length}
-          </div>
-        </div>
-
-        <div className="card">
-          <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-faint)', fontSize: '0.8rem', fontWeight: 700 }}>
-            <span>TOTAL GROUP SPEND</span>
-            <DollarSign size={16} />
-          </div>
-          <div style={{ fontSize: '2rem', fontWeight: 800, marginTop: '10px', fontFamily: 'var(--font-mono)', color: 'var(--accent)' }}>
-            ₹{totalSpentAcrossGroups.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-          </div>
-        </div>
-      </div>
-
-      {/* Groups Section */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-        <h2>Your Groups</h2>
-        <button onClick={() => setIsModalOpen(true)} className="btn btn-outline btn-sm">
-          <Plus size={15} /> Add Group
-        </button>
-      </div>
-
-      {loading ? (
-        <div style={{ textAlign: 'center', padding: '48px', color: 'var(--text-muted)' }}>
-          Loading your groups...
-        </div>
-      ) : groups.length === 0 ? (
-        <div className="card" style={{ textAlign: 'center', padding: '48px 24px' }}>
-          <div style={{ fontSize: '2.5rem', marginBottom: '12px' }}>🏖️</div>
-          <h3>No groups yet</h3>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', maxWidth: '420px', margin: '8px auto 20px' }}>
-            Create your first group for a shared trip, apartment rent, dinners, or room expenses.
-          </p>
-          <button onClick={() => setIsModalOpen(true)} className="btn btn-primary">
-            <Plus size={18} />
-            <span>Create First Group</span>
-          </button>
-        </div>
-      ) : (
-        <div className="grid-2">
-          {groups.map((group) => (
-            <Link
-              key={group._id}
-              to={`/groups/${group._id}`}
-              style={{ textDecoration: 'none', color: 'inherit' }}
-            >
-              <div className="card card-hover" style={{ height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-                <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                      <div style={{ width: '40px', height: '40px', borderRadius: '12px', background: 'var(--card-soft)', display: 'grid', placeItems: 'center', fontSize: '1.2rem' }}>
-                        👥
-                      </div>
-                      <div>
-                        <h3 style={{ fontSize: '1.15rem' }}>{group.name}</h3>
-                        <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                          {group.members.length} {group.members.length === 1 ? 'member' : 'members'}
-                        </p>
-                      </div>
-                    </div>
-                    <ArrowUpRight size={18} style={{ color: 'var(--text-faint)' }} />
-                  </div>
-
-                  {group.description && (
-                    <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '16px', lineHeight: 1.5 }}>
-                      {group.description}
-                    </p>
-                  )}
-                </div>
-
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '16px', borderTop: '1px solid var(--border)', marginTop: '16px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    {group.members.slice(0, 4).map((m, idx) => (
-                      <div
-                        key={m._id || idx}
-                        className="user-avatar"
-                        style={{ width: '26px', height: '26px', fontSize: '0.7rem' }}
-                        title={m.name}
-                      >
-                        {m.name ? m.name.charAt(0).toUpperCase() : '?'}
-                      </div>
-                    ))}
-                    {group.members.length > 4 && (
-                      <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                        +{group.members.length - 4}
-                      </span>
-                    )}
-                  </div>
-                  <span className="badge badge-orange">View Ledger →</span>
-                </div>
-              </div>
-            </Link>
-          ))}
-        </div>
-      )}
-
-      <CreateGroupModal
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        onGroupCreated={(newGroup) => setGroups([newGroup, ...groups])}
-      />
+        {!groups.length ? <p>Create your first group to start sharing expenses.</p> :
+          !matches.length && <p>No matching groups. Try a different name.</p>}
+        {matches.map(g => {
+          const sum = totals.get(g._id);
+          return <Link className="ov-group" key={g._id} to={`/groups/${g._id}`}>
+            <div className="ov-row">
+              <h3>{g.name}</h3><ArrowUpRight size={20}/>
+            </div>
+            {g.description && <p>{g.description}</p>}
+            <div className="ov-row">
+              <span>{g.members.length} {g.members.length === 1 ? 'member' : 'members'} · {sum?.count || 0} {sum?.count === 1 ? 'expense' : 'expenses'}</span>
+              <b>{money(sum?.amount || 0)}</b>
+            </div>
+          </Link>;
+        })}
+      </section>
+      <section>
+        <div className="ov-row"><h2>Recent expenses</h2><Link to="/expenses" style={{color:"var(--accent)"}}>View all</Link></div>
+        {!expenses.length && <p>Expenses will appear here when you add them to a group.</p>}
+        {expenses.slice(0,5).map(e => <Link key={e._id} className="ov-entry" to={`/groups/${idOf(e.group)}`}>
+          <div><b>{e.description}</b><span>{e.group?.name} · {idOf(e.paidBy) === user._id ? 'You' : e.paidBy?.name || 'Member'} paid</span></div>
+          <b>{money(Math.round(e.amount * 100))}</b>
+        </Link>)}
+      </section>
     </div>
-  );
+    <CreateGroupModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)}
+      onGroupCreated={group => { setQuery(''); setGroups(prev => [group, ...prev]); }}/>
+  </div>;
 };

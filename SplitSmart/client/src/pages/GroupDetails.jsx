@@ -109,7 +109,7 @@ export const GroupDetails = () => {
           <p style={{ color: 'var(--text-muted)', margin: '12px 0 20px' }}>
             This group does not exist or you do not have permission to access it.
           </p>
-          <Link to="/" className="btn btn-primary">Back to Dashboard</Link>
+          <Link to="/dashboard" className="btn btn-primary">Back to Dashboard</Link>
         </div>
       </div>
     );
@@ -126,7 +126,7 @@ export const GroupDetails = () => {
     setError('');
     try {
       await api.groups.delete(group._id);
-      navigate('/', { replace: true });
+      navigate('/dashboard', { replace: true });
     } catch (err) {
       setError(err.message || 'Could not delete this group.');
       setDeleting(false);
@@ -136,7 +136,7 @@ export const GroupDetails = () => {
   return (
     <div className="main-content">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-      <Link to="/" style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', color: 'var(--text-muted)', textDecoration: 'none', fontSize: '0.88rem', fontWeight: 600 }}>
+      <Link to="/dashboard" style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', color: 'var(--text-muted)', textDecoration: 'none', fontSize: '0.88rem', fontWeight: 600 }}>
         <ArrowLeft size={16} /> Back to Groups
       </Link>
 
