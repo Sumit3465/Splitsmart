@@ -8,6 +8,7 @@ const userSchema = new mongoose.Schema(
             required: [true, "Name is required"],
             trim: true
         },
+
         email: {
             type: String,
             required: [true, "Email is required"],
@@ -15,9 +16,20 @@ const userSchema = new mongoose.Schema(
             trim: true,
             lowercase: true
         },
+
+        // Guest members belong to a specific group
+        guestGroup: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "Group",
+            default: null
+        },
+
+        // Password is required only for registered users
         password: {
             type: String,
-            required: [true, "Password is required"]
+            required: function () {
+                return !this.guestGroup;
+            }
         }
     },
     {
@@ -25,22 +37,36 @@ const userSchema = new mongoose.Schema(
     }
 );
 
-// Encrypt password before saving
+// Encrypt passwords before saving
 userSchema.pre("save", async function (next) {
-    if (!this.isModified("password")) {
+    if (!this.password || !this.isModified("password")) {
         return next();
     }
-    const salt = await bcrypt.genSalt(10);
-    this.password = await bcrypt.hash(this.password, salt);
-    next();
+
+    try {
+        const salt = await bcrypt.genSalt(10);
+        this.password = await bcrypt.hash(this.password, salt);
+        next();
+    } catch (error) {
+        next(error);
+    }
 });
 
-// Compare password method
-userSchema.methods.matchPassword = async function (enteredPassword) {
-    return await bcrypt.compare(enteredPassword, this.password);
+// Compare passwords during login
+userSchema.methods.matchPassword = async function (
+    enteredPassword
+) {
+    if (this.guestGroup || !this.password) {
+        return false;
+    }
+
+    return await bcrypt.compare(
+        enteredPassword,
+        this.password
+    );
 };
 
-// Remove password from JSON representation
+// Remove password from JSON responses
 userSchema.methods.toJSON = function () {
     const obj = this.toObject();
     delete obj.password;

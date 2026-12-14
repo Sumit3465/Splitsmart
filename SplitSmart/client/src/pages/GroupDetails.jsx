@@ -1,11 +1,15 @@
+import { useAuth } from '../context/AuthContext';
 import React, { useState, useEffect } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useNavigate } from 'react-router-dom';
 import { api } from '../services/api';
 import { AddExpenseModal } from '../components/AddExpenseModal';
 import { Plus, ArrowLeft, Trash2, CheckCircle2, ArrowRight, Zap, RefreshCw, AlertCircle, Calendar } from 'lucide-react';
 
 export const GroupDetails = () => {
   const { id } = useParams();
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const [deleting, setDeleting] = useState(false);
   const [group, setGroup] = useState(null);
   const [expenses, setExpenses] = useState([]);
   const [balances, setBalances] = useState([]);
@@ -113,12 +117,36 @@ export const GroupDetails = () => {
 
   const totalSpent = expenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
 
+  const canDelete = user?._id && (group.createdBy?._id ?? group.createdBy) === user._id;
+
+  async function deleteGroup() {
+    if (!canDelete || deleting || group._id !== id) return;
+    if (!window.confirm(`Delete “${group.name}” for everyone? This permanently removes all its expenses, settlements and guest records. Registered accounts are kept. This cannot be undone.`)) return;
+    setDeleting(true);
+    setError('');
+    try {
+      await api.groups.delete(group._id);
+      navigate('/', { replace: true });
+    } catch (err) {
+      setError(err.message || 'Could not delete this group.');
+      setDeleting(false);
+    }
+  }
+
   return (
     <div className="main-content">
-      <Link to="/" style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', color: 'var(--text-muted)', textDecoration: 'none', marginBottom: '16px', fontSize: '0.88rem', fontWeight: 600 }}>
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+      <Link to="/" style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', color: 'var(--text-muted)', textDecoration: 'none', fontSize: '0.88rem', fontWeight: 600 }}>
         <ArrowLeft size={16} /> Back to Groups
       </Link>
 
+      {canDelete && (
+        <button type="button" className="btn btn-outline btn-sm" style={{color:'#fca5a5'}}
+          disabled={deleting || settling} onClick={deleteGroup}>
+          <Trash2 size={15} /> {deleting ? 'Deleting…' : 'Delete Group'}
+        </button>
+      )}
+      </div>
       {/* Header Card */}
       <div className="card" style={{ marginBottom: '28px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '20px' }}>
@@ -227,7 +255,9 @@ export const GroupDetails = () => {
           <div style={{ textAlign: 'center', padding: '24px', color: 'var(--text-muted)', fontSize: '0.9rem' }}>
             {expenses.length === 0
               ? 'Add expenses to generate a settlement plan.'
-              : 'All members are currently settled up! No payments needed.'}
+              : balances.some(b => Number(b.balance) !== 0)
+                ? 'Balances are outstanding. Select Settle Up to calculate payments.'
+                : 'All members are currently settled up! No payments needed.'}
           </div>
         )}
       </div>

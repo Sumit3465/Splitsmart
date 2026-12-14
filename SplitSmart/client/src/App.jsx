@@ -1,86 +1,55 @@
-import React from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { AuthProvider, useAuth } from './context/AuthContext';
-import { Navbar } from './components/Navbar';
-import { Login } from './pages/Login';
-import { Register } from './pages/Register';
-import { Dashboard } from './pages/Dashboard';
-import { GroupDetails } from './pages/GroupDetails';
+import React from "react";
+import {
+  BrowserRouter,
+  Routes,
+  Route,
+  Navigate,
+} from "react-router-dom";
 
-const ProtectedRoute = ({ children }) => {
-  const { user, loading } = useAuth();
+import { AuthProvider } from "./context/AuthContext";
 
-  if (loading) {
-    return (
-      <div style={{ minHeight: '60vh', display: 'grid', placeItems: 'center', color: 'var(--text-muted)' }}>
-        Loading SplitSmart...
-      </div>
-    );
-  }
+import { AppLayout } from "./layouts/AppLayout";
+import { ProtectedRoute } from "./components/ProtectedRoute";
+import { PublicRoute } from "./components/PublicRoute";
 
-  if (!user) {
-    return <Navigate to="/login" replace />;
-  }
-
-  return children;
-};
-
-const PublicOnlyRoute = ({ children }) => {
-  const { user, loading } = useAuth();
-
-  if (loading) return null;
-
-  if (user) {
-    return <Navigate to="/" replace />;
-  }
-
-  return children;
-};
+import { Login } from "./pages/Login";
+import { Register } from "./pages/Register";
+import { Dashboard } from "./pages/Dashboard";
+import { GroupDetails } from "./pages/GroupDetails";
 
 function App() {
   return (
-    <AuthProvider>
-      <BrowserRouter>
-        <div className="app-container">
-          <Navbar />
-          <Routes>
+    <BrowserRouter>
+      <AuthProvider>
+        <Routes>
+          {/* Shared layout */}
+          <Route element={<AppLayout />}>
+
+            {/* Public routes */}
+            <Route element={<PublicRoute />}>
+              <Route path="/login" element={<Login />} />
+              <Route path="/register" element={<Register />} />
+            </Route>
+
+            {/* Protected routes */}
+            <Route element={<ProtectedRoute />}>
+              <Route index element={<Dashboard />} />
+
+              <Route
+                path="groups/:id"
+                element={<GroupDetails />}
+              />
+            </Route>
+
+            {/* Unknown routes */}
             <Route
-              path="/login"
-              element={
-                <PublicOnlyRoute>
-                  <Login />
-                </PublicOnlyRoute>
-              }
+              path="*"
+              element={<Navigate to="/" replace />}
             />
-            <Route
-              path="/register"
-              element={
-                <PublicOnlyRoute>
-                  <Register />
-                </PublicOnlyRoute>
-              }
-            />
-            <Route
-              path="/"
-              element={
-                <ProtectedRoute>
-                  <Dashboard />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/groups/:id"
-              element={
-                <ProtectedRoute>
-                  <GroupDetails />
-                </ProtectedRoute>
-              }
-            />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </div>
-      </BrowserRouter>
-    </AuthProvider>
+          </Route>
+        </Routes>
+      </AuthProvider>
+    </BrowserRouter>
   );
 }
 

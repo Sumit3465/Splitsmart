@@ -69,7 +69,10 @@ const loginUser = async (req, res) => {
         const normalizedEmail = email.trim().toLowerCase();
 
         // Find user by email
-        const user = await User.findOne({ email: normalizedEmail });
+        const user = await User.findOne({
+            email: normalizedEmail,
+            guestGroup: null
+        });
 
         if (user && (await user.matchPassword(password))) {
             return res.json({
@@ -105,22 +108,53 @@ const getMe = async (req, res) => {
 // @desc    Search users by email or name (for adding to groups)
 // @route   GET /api/auth/search?query=...
 // @access  Private
+// Search registered users by name or email
+// GET /api/auth/search?query=rahul
+// Access: Private
+
 const searchUsers = async (req, res) => {
     try {
         const query = req.query.query;
-        if (!query || query.trim().length === 0) {
+
+        if (
+            typeof query !== "string" ||
+            query.trim().length < 2 ||
+            query.length > 100
+        ) {
             return res.json([]);
         }
 
-        const regex = new RegExp(query.trim(), "i");
-        const users = await User.find({
-            $or: [{ email: regex }, { name: regex }]
-        }).select("_id name email").limit(10);
+        // Escape special characters
+        const safeQuery = query
+            .trim()
+            .replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-        return res.json(users);
+        // Case-insensitive search
+        const regex = new RegExp(safeQuery, "i");
+
+        const users = await User.find({
+            guestGroup: null,
+
+            // Exclude currently logged-in user
+            _id: { $ne: req.user._id },
+
+            // Search by name or email
+            $or: [
+                { name: regex },
+                { email: regex }
+            ]
+        })
+            .select("_id name email")
+            .limit(10);
+
+        return res.status(200).json(users);
+
     } catch (error) {
         console.error("Search users error:", error);
-        return res.status(500).json({ message: "Server error", error: error.message });
+
+        return res.status(500).json({
+            message: "Unable to search users"
+        });
     }
 };
 

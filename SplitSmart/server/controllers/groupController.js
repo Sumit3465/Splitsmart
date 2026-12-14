@@ -38,27 +38,41 @@ const createGroup = async (req, res) => {
         const memberIds = new Set();
         memberIds.add(req.user._id.toString());
 
-        // Process provided members
+        const { guests = [] } = req.body;
+        if (!Array.isArray(members) || !Array.isArray(guests) || guests.length > 50 ||
+            guests.some(n => typeof n !== "string" || !n.trim() || n.length > 60) ||
+            new Set(guests.map(n => n.trim().toLowerCase())).size !== guests.length)
+            return res.status(400).json({message: "Use distinct guest names (1–60 characters, max 50 guests)."});
         for (const m of members) {
-            let memberId = typeof m === "string" ? m : m?._id || m?.id;
-            if (memberId && mongoose.Types.ObjectId.isValid(memberId)) {
-                memberIds.add(memberId.toString());
-            } else if (typeof m === "string" && m.includes("@")) {
-                // If an email was passed, find corresponding user
-                const found = await User.findOne({ email: m.trim().toLowerCase() });
-                if (found) {
-                    memberIds.add(found._id.toString());
-                }
-            }
+            const id = typeof m === "string" ? m : m?._id || m?.id;
+            if (typeof id !== "string") return res.status(400).json({message:"Invalid member"});
+            const filter = mongoose.isObjectIdOrHexString(id) ? {_id:id} : {email:id.trim().toLowerCase()};
+            const user = await User.findOne({...filter, guestGroup:null});
+            if (!user) return res.status(400).json({message:"Member unavailable. Search again or add a guest."});
+            memberIds.add(String(user._id));
         }
-
-        const group = await Group.create({
+        const groupId = new mongoose.Types.ObjectId();
+        const rows = guests.map((n,i) => ({
+            _id: new mongoose.Types.ObjectId(), guestGroup: groupId,
+            name: n.trim() + " (Guest)", email: "guest-" + groupId + "-" + i + "@example.invalid"
+        }));
+        rows.forEach(row => memberIds.add(String(row._id)));
+        const group = new Group({
+            _id: groupId,
             name: name.trim(),
             description: description ? description.trim() : "",
             members: Array.from(memberIds),
             createdBy: req.user._id
         });
 
+        await group.validate();
+        try {
+            if (rows.length) await User.insertMany(rows);
+            await group.save();
+        } catch (err) {
+            if (rows.length) await User.deleteMany({guestGroup: groupId});
+            throw err;
+        }
         const populatedGroup = await Group.findById(group._id)
             .populate("members", "name email")
             .populate("createdBy", "name email");
@@ -145,6 +159,8 @@ const updateGroup = async (req, res) => {
             for (const m of members) {
                 let id = typeof m === "string" ? m : m?._id || m?.id;
                 if (id && mongoose.Types.ObjectId.isValid(id)) {
+                    if (!await User.exists({_id:id, guestGroup: {$in:[null, group._id]}}))
+                        return res.status(400).json({message:"Invalid member"});
                     memberIds.add(id.toString());
                 }
             }
@@ -181,15 +197,13 @@ const deleteGroup = async (req, res) => {
             return res.status(404).json({ message: "Group not found" });
         }
 
-        // Check if user is a member or creator
-        const isMember = group.members.some(
-            (m) => m.toString() === req.user._id.toString()
-        );
-        if (!isMember) {
-            return res.status(403).json({ message: "Not authorized to delete this group" });
+        if (String(group.createdBy) !== String(req.user._id)) {
+            return res.status(403).json({ message: "Only the group creator can delete this group." });
         }
 
-        await Group.findByIdAndDelete(groupId);
+        const deleted = await Group.findOneAndDelete({ _id: groupId, createdBy: req.user._id });
+        if (!deleted) return res.status(404).json({ message: "Group no longer available" });
+        await User.deleteMany({guestGroup:groupId});
         // Cascade delete expenses & settlements
         await Expense.deleteMany({ group: groupId });
         await Settlement.deleteMany({ group: groupId });

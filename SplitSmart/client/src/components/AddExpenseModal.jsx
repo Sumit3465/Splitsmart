@@ -162,7 +162,7 @@ export const AddExpenseModal = ({ isOpen, onClose, group, onExpenseAdded }) => {
             <select className="form-select" value={paidBy} onChange={(e) => setPaidBy(e.target.value)}>
               {group.members.map((member) => (
                 <option key={member._id} value={member._id}>
-                  {member.name} ({member.email})
+                  {member.name} {!member.email?.endsWith("@example.invalid") && "(" + member.email + ")"}
                 </option>
               ))}
             </select>
