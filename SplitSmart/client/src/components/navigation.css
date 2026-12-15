@@ -1,0 +1,55 @@
+.ss-top{background:#111624;border-bottom:1px solid var(--border);position:sticky;top:0;z-index:100}
+.ss-top-inner,.ss-tabs,.ss-tabs a,.ss-public{display:flex;align-items:center;gap:10px}
+.ss-top-inner{max-width:1188px;margin:auto;padding:14px 24px;justify-content:space-between}
+.ss-tabs{margin-left:auto;gap:5px}
+.ss-tabs a,.ss-public a{color:#c4cce0;text-decoration:none;font-weight:600;font-size:14px;padding:12px;border-radius:12px}
+.ss-tabs a:hover,.ss-public a:hover{background:#20273a}
+.ss-tabs a.current,.ss-public a.active{color:#ff9f65;background:var(--accent-soft)}
+.ss-tabs a:last-child{padding:6px 12px}
+.ss-tabs a:last-child :is(svg,.ss-caption){display:none}
+.ss-initial{background:#6776ee;color:white;display:grid;place-items:center;width:32px;height:32px;border-radius:50%}
+.ss-username{max-width:115px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+:where(button,a,input,select,textarea):focus-visible{outline:3px solid #ffac72;outline-offset:3px}
+html:has(.ss-dialog[open]){overflow:hidden}
+.ss-dialog{margin:auto;background:transparent;color:inherit;border:none;width:min(560px,94vw);max-width:94vw;max-height:94dvh;border-radius:20px}
+.ss-dialog::backdrop{background:#050814c9;backdrop-filter:blur(6px)}
+.ss-dialog .modal-card{width:100%;max-height:90dvh;overscroll-behavior:contain;overflow-wrap:anywhere}
+.ss-dialog .form-select{width:100%;min-height:44px;min-width:0}
+.ss-dialog .participant-checkbox-card{font:inherit;color:inherit;text-align:left;min-height:46px}
+.ss-dialog .participant-checkbox-card svg{flex-shrink:0}
+.ss-dialog .share{margin-left:auto;font-size:13px;color:#ffbc93;font-variant-numeric:tabular-nums}
+.ss-dialog .participant-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,216px),1fr))}
+.ss-dialog .expense-fields{display:grid;gap:16px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.ss-dialog .btn{white-space:normal;min-height:40px}
+.ss-dialog button:disabled{cursor:not-allowed}
+.group-view{overflow-wrap:anywhere;--text-faint:#a2aec7}
+.group-view .card{min-width:0}
+.group-view .group-row{flex-wrap:wrap;gap:12px}
+.group-view .group-row>div{min-width:0;flex-wrap:wrap}
+@media(max-width:940px){
+.ss-top-inner{padding:12px 4.5%}
+.ss-tabs{position:fixed;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(4,1fr);padding:6px 4px calc(6px + env(safe-area-inset-bottom));background:#121828;border-top:1px solid #333d55;gap:2px}
+.ss-tabs a,.ss-tabs a:last-child{flex-direction:column;justify-content:center;padding:9px 1px;gap:5px;font-size:12px}
+.ss-tabs a:last-child :is(svg,.ss-caption){display:block}
+.ss-initial,.ss-username{display:none}
+.app-container:has(.ss-tabs){padding-bottom:calc(85px + env(safe-area-inset-bottom))}
+html:has(.ss-tabs){scroll-padding-bottom:95px}
+}
+@media(max-width:580px){
+.ss-top .brand-title{font-size:17px}
+.ss-top .brand-link{gap:6px}
+.ss-top .logo-badge{width:31px;height:31px}
+.ss-public{gap:0}
+.ss-public a{padding:10px 7px;font-size:13px}
+.group-view.main-content{padding:20px 4%}
+.group-view .card,.ss-dialog .modal-card{padding:16px}
+.group-view h2,.ss-dialog h2{font-size:18px}
+.ss-dialog .expense-fields{grid-template-columns:100%;gap:0}
+.ss-dialog .form-input,.ss-dialog .form-select{font-size:16px}
+.ss-dialog .btn{padding:10px;font-size:13px}
+.ss-dialog .form-group>div{flex-wrap:wrap;gap:8px}
+.group-view .btn{min-height:40px;padding:10px;font-size:13px}
+}
+@media(prefers-reduced-motion:reduce){
+.app-container *{transition:none!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
+}

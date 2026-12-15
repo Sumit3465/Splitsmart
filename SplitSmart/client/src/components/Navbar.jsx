@@ -1,55 +1,43 @@
 import React from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useMatch, useNavigate } from 'react-router-dom';
+import { Layers, Receipt, ChartColumn, LogOut, CircleUserRound } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { LogOut, PlusCircle, Layers } from 'lucide-react';
+import './navigation.css';
 
-export const Navbar = () => {
-  const { user, logout, isAuthenticated } = useAuth();
+const sections = [
+  ['/dashboard', 'My groups', Layers],
+  ['/expenses', 'Expenses', Receipt],
+  ['/analytics', 'Analytics', ChartColumn],
+  ['/profile', 'Profile', CircleUserRound]
+];
+
+export function Navbar() {
+  const {user, logout, loading} = useAuth();
   const navigate = useNavigate();
-
-  const handleLogout = () => {
-    logout();
-    navigate('/login');
-  };
-
-  return (
-    <header className="navbar">
-      <div className="navbar-inner">
-        <Link to="/" className="brand-link">
-          <div className="logo-badge">S</div>
-          <div>
-            <span className="brand-title">SplitSmart</span>
-          </div>
-        </Link>
-
-        <div className="nav-links">
-          {isAuthenticated ? (
-            <>
-              <Link to="/dashboard" className="btn btn-outline btn-sm">
-                <Layers size={15} />
-                <span>My Groups</span>
-              </Link>
-              <Link className="btn btn-outline btn-sm" to="/expenses">Expenses</Link>
-              <Link className="btn btn-outline btn-sm" to="/analytics">Analytics</Link>
-              <Link to="/profile" aria-label="My profile" className="user-pill profile-link">
-                <div className="user-avatar">
-                  {user.name ? user.name.charAt(0).toUpperCase() : 'U'}
-                </div>
-                <span style={{ fontSize: '0.85rem', fontWeight: 600 }}>{user.name}</span>
-              </Link>
-              <button onClick={handleLogout} className="btn btn-outline btn-sm" title="Log out">
-                <LogOut size={15} />
-                <span>Logout</span>
-              </button>
-            </>
-          ) : (
-            <>
-              <Link to="/login" className="btn btn-outline btn-sm">Log In</Link>
-              <Link to="/register" className="btn btn-primary btn-sm">Sign Up</Link>
-            </>
-          )}
-        </div>
-      </div>
-    </header>
-  );
-};
+  const inGroup = useMatch('/groups/:id');
+  return <header className="ss-top">
+    <div className="ss-top-inner">
+      <Link className="brand-link" to="/"><span className="logo-badge">S</span>
+        <span className="brand-title">SplitSmart</span>
+      </Link>
+      {user ? <>
+        <nav className="ss-tabs" aria-label="Account navigation">
+          {sections.map(([path,label,Icon]) => (
+            <NavLink key={path} to={path} aria-label={label==='Profile'?'My profile':label}
+              className={({isActive}) => isActive || (inGroup && path==='/dashboard') ? 'current' : ''}>
+              <Icon size={18} aria-hidden="true"/>
+              {label==='Profile' && <span className="ss-initial">{user.name.charAt(0).toUpperCase()}</span>}
+              <span className="ss-caption">{label}</span>
+              {label==='Profile' && <span className="ss-username">{user.name}</span>}
+            </NavLink>
+          ))}
+        </nav>
+        <button className="btn btn-outline btn-sm" onClick={()=>{logout();navigate('/login',{replace:true});}}>
+          <LogOut size={16}/> Logout
+        </button>
+      </> : !loading && <nav className="ss-public">
+        <NavLink to="/login">Log in</NavLink><NavLink to="/register">Sign up</NavLink>
+      </nav>}
+    </div>
+  </header>;
+}
