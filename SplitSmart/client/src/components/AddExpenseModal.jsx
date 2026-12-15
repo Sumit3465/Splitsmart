@@ -1,3 +1,4 @@
+import { FormDialog } from './FormDialog';
 import React, { useState, useEffect } from 'react';
 import { api } from '../services/api';
 import { Receipt, AlertCircle, CheckSquare, Square } from 'lucide-react';
@@ -91,12 +92,16 @@ export const AddExpenseModal = ({ isOpen, onClose, group, onExpenseAdded }) => {
     }
   };
 
-  const splitSharePerPerson = amount && selectedParticipants.length > 0 && !isNaN(parseFloat(amount))
-    ? (parseFloat(amount) / selectedParticipants.length).toFixed(2)
-    : '0.00';
+  const count = selectedParticipants.length;
+  const paise = Math.round((Number(amount) + Number.EPSILON) * 100);
+  function share(id) {
+    const index = selectedParticipants.indexOf(id);
+    const value = Math.floor(paise / count) + (index < paise % count ? 1 : 0);
+    return (value / 100).toLocaleString('en-IN', {style:'currency', currency:'INR'});
+  }
 
   return (
-    <div className="modal-backdrop">
+    <FormDialog title="Add an expense" busy={loading} onClose={onClose}>
       <div className="modal-card">
         <div className="modal-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
@@ -105,11 +110,11 @@ export const AddExpenseModal = ({ isOpen, onClose, group, onExpenseAdded }) => {
             </div>
             <h2>Add an Expense</h2>
           </div>
-          <button onClick={onClose} className="modal-close" aria-label="Close">&times;</button>
+          <button disabled={loading} onClick={onClose} className="modal-close" aria-label="Close">&times;</button>
         </div>
 
         {error && (
-          <div className="alert alert-error">
+          <div role="alert" className="alert alert-error">
             <AlertCircle size={18} />
             <span>{error}</span>
           </div>
@@ -117,8 +122,8 @@ export const AddExpenseModal = ({ isOpen, onClose, group, onExpenseAdded }) => {
 
         <form onSubmit={handleSubmit}>
           <div className="form-group">
-            <label className="form-label">Description *</label>
-            <input
+            <label className="form-label" htmlFor="expense-description">Description *</label>
+            <input id="expense-description"
               type="text"
               className="form-input"
               placeholder="e.g. Dinner at Beach Shack, Uber to Airport"
@@ -128,10 +133,10 @@ export const AddExpenseModal = ({ isOpen, onClose, group, onExpenseAdded }) => {
             />
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+          <div className="expense-fields">
             <div className="form-group">
-              <label className="form-label">Amount (₹) *</label>
-              <input
+              <label className="form-label" htmlFor="expense-amount">Amount (₹) *</label>
+              <input id="expense-amount"
                 type="number"
                 step="0.01"
                 min="0.01"
@@ -144,8 +149,8 @@ export const AddExpenseModal = ({ isOpen, onClose, group, onExpenseAdded }) => {
             </div>
 
             <div className="form-group">
-              <label className="form-label">Category</label>
-              <select className="form-select" value={category} onChange={(e) => setCategory(e.target.value)}>
+              <label className="form-label" htmlFor="expense-category">Category</label>
+              <select id="expense-category" className="form-select" value={category} onChange={(e) => setCategory(e.target.value)}>
                 <option value="Food">🍔 Food</option>
                 <option value="Travel">🚗 Travel</option>
                 <option value="Accommodation">🏠 Accommodation</option>
@@ -158,11 +163,11 @@ export const AddExpenseModal = ({ isOpen, onClose, group, onExpenseAdded }) => {
           </div>
 
           <div className="form-group">
-            <label className="form-label">Paid By</label>
-            <select className="form-select" value={paidBy} onChange={(e) => setPaidBy(e.target.value)}>
+            <label className="form-label" htmlFor="expense-payer">Paid By</label>
+            <select id="expense-payer" className="form-select" value={paidBy} onChange={(e) => setPaidBy(e.target.value)}>
               {group.members.map((member) => (
                 <option key={member._id} value={member._id}>
-                  {member.name} ({member.email})
+                  {member.name} {!member.email?.endsWith("@example.invalid") && "(" + member.email + ")"}
                 </option>
               ))}
             </select>
@@ -180,7 +185,7 @@ export const AddExpenseModal = ({ isOpen, onClose, group, onExpenseAdded }) => {
                 className="btn btn-outline btn-sm"
                 style={{ padding: '3px 8px', fontSize: '0.72rem' }}
               >
-                {selectedParticipants.length === group.members.length ? 'Deselect All' : 'Select All'}
+                {selectedParticipants.length === group.members.length ? 'Payer only' : 'Select All'}
               </button>
             </div>
 
@@ -188,7 +193,7 @@ export const AddExpenseModal = ({ isOpen, onClose, group, onExpenseAdded }) => {
               {group.members.map((member) => {
                 const isSelected = selectedParticipants.includes(member._id);
                 return (
-                  <div
+                  <button type="button" aria-pressed={isSelected} disabled={loading}
                     key={member._id}
                     className={`participant-checkbox-card ${isSelected ? 'selected' : ''}`}
                     onClick={() => handleToggleParticipant(member._id)}
@@ -199,14 +204,16 @@ export const AddExpenseModal = ({ isOpen, onClose, group, onExpenseAdded }) => {
                       <Square size={18} style={{ color: 'var(--text-faint)' }} />
                     )}
                     <span style={{ fontSize: '0.85rem', fontWeight: 600 }}>{member.name}</span>
-                  </div>
+                    {isSelected && paise > 0 && <b className="share">{share(member._id)}</b>}
+                  </button>
                 );
               })}
             </div>
 
             {parseFloat(amount) > 0 && selectedParticipants.length > 0 && (
               <div style={{ background: 'var(--card-soft)', padding: '10px 14px', borderRadius: 'var(--radius-sm)', marginTop: '12px', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-                Each selected participant owes <strong style={{ color: 'var(--accent)', fontFamily: 'var(--font-mono)' }}>₹{splitSharePerPerson}</strong>
+                <span role="status">Total split between {count} {count === 1 ? 'person' : 'people'} · {(paise/100).toLocaleString('en-IN',{style:'currency',currency:'INR'})}</span>
+
               </div>
             )}
           </div>
@@ -221,6 +228,6 @@ export const AddExpenseModal = ({ isOpen, onClose, group, onExpenseAdded }) => {
           </div>
         </form>
       </div>
-    </div>
+    </FormDialog>
   );
 };

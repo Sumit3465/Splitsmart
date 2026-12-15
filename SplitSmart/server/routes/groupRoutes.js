@@ -16,6 +16,7 @@ const { protect } = require("../middleware/authMiddleware");
 
 // All group routes are protected
 router.use(protect);
+router.use(require("./sharingRoutes"));
 
 router.route("/")
     .get(getGroups)

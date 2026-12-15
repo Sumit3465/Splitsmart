@@ -13,15 +13,10 @@ const app = express();
 // Connect to MongoDB Atlas
 connectDB();
 
-// CORS configuration supporting Vite React frontend (port 5173), CRA (3000), or others
-app.use(cors({
-    origin: (origin, callback) => {
-        // Allow requests with no origin (like mobile apps, curl, or Postman)
-        if (!origin) return callback(null, true);
-        return callback(null, true);
-    },
-    credentials: true
-}));
+// Allow direct browser requests from configured clients. Vite proxies /api locally.
+const clientOrigins = (process.env.CLIENT_ORIGINS || "http://localhost:5173,http://127.0.0.1:5173")
+    .split(",").map(origin => origin.trim()).filter(Boolean);
+app.use(cors({ origin: clientOrigins }));
 
 app.use(express.json());
 

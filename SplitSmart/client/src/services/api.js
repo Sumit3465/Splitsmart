@@ -1,68 +1,128 @@
-const API_BASE = '/api';
+import axios from "axios";
 
-/**
- * Universal request wrapper that automatically attaches the JWT token
- * and handles JSON parsing and standard HTTP errors.
- */
-async function request(endpoint, options = {}) {
-  const token = localStorage.getItem('splitsmart_token');
+// Create reusable Axios instance
+const client = axios.create({
+  baseURL: import.meta.env.VITE_API_URL || "/api",
+  timeout: 12000,
+  headers: {
+    "Content-Type": "application/json",
+  },
+});
 
-  const headers = {
-    'Content-Type': 'application/json',
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    ...options.headers
-  };
+// Automatically attach JWT token
+client.interceptors.request.use(
+  (config) => {
+    const token = localStorage.getItem("splitsmart_token");
 
-  const config = {
-    ...options,
-    headers
-  };
-
-  try {
-    const response = await fetch(`${API_BASE}${endpoint}`, config);
-    const data = await response.json().catch(() => ({}));
-
-    if (!response.ok) {
-      const error = new Error(data.message || `Request failed with status ${response.status}`);
-      error.status = response.status;
-      error.data = data;
-      throw error;
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
     }
 
-    return data;
-  } catch (err) {
-    console.error(`API Error on [${options.method || 'GET'}] ${endpoint}:`, err.message);
-    throw err;
-  }
-}
+    return config;
+  },
+  (error) => Promise.reject(error)
+);
 
+// Handle API responses and errors
+client.interceptors.response.use(
+  (response) => response.data,
+
+  (error) => {
+    const status = error.response?.status;
+
+    const message =
+      error.response?.data?.message ||
+      (error.code === "ECONNABORTED"
+        ? "Request timed out. Please try again."
+        : "Unable to connect to the server.");
+
+    const apiError = new Error(message);
+    apiError.status = status;
+    apiError.data = error.response?.data;
+
+    return Promise.reject(apiError);
+  }
+);
+
+// API services
 export const api = {
   // Authentication
   auth: {
-    register: (userData) => request('/auth/register', { method: 'POST', body: JSON.stringify(userData) }),
-    login: (credentials) => request('/auth/login', { method: 'POST', body: JSON.stringify(credentials) }),
-    getMe: () => request('/auth/me'),
-    searchUsers: (query) => request(`/auth/search?query=${encodeURIComponent(query)}`)
+    updateProfile: name => client.patch("/auth/me", {name}),
+    changePassword: data => client.put("/auth/password", data),
+    register: (userData) =>
+      client.post("/auth/register", userData),
+
+    login: (credentials) =>
+      client.post("/auth/login", credentials),
+
+    getMe: () =>
+      client.get("/auth/me"),
+
+    searchUsers: (query) =>
+      client.get("/auth/search", {
+        params: { query },
+      }),
   },
 
   // Groups
   groups: {
-    getAll: () => request('/groups'),
-    create: (groupData) => request('/groups', { method: 'POST', body: JSON.stringify(groupData) }),
-    getById: (id) => request(`/groups/${id}`),
-    update: (id, data) => request(`/groups/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
-    delete: (id) => request(`/groups/${id}`, { method: 'DELETE' }),
-    getBalances: (id) => request(`/groups/${id}/balances`),
-    settle: (id, balances = null) => request(`/groups/${id}/settle`, { method: 'POST', body: JSON.stringify(balances ? { balances } : {}) }),
-    getSettlements: (id) => request(`/groups/${id}/settlements`)
+    getAll: () =>
+      client.get("/groups"),
+
+    create: (groupData) =>
+      client.post("/groups", groupData),
+
+    getById: (id) =>
+      client.get(`/groups/${id}`),
+
+    update: (id, data) =>
+      client.put(`/groups/${id}`, data),
+
+    delete: (id) =>
+      client.delete(`/groups/${id}`),
+
+    getBalances: (id) =>
+      client.get(`/groups/${id}/balances`),
+
+    settle: (id, balances = null) =>
+      client.post(
+        `/groups/${id}/settle`,
+        balances ? { balances } : {}
+      ),
+
+    getSettlements: (id) =>
+      client.get(`/groups/${id}/settlements`),
   },
 
   // Expenses
   expenses: {
-    getAll: (groupId = null) => request(`/expenses${groupId ? `?groupId=${groupId}` : ''}`),
-    create: (expenseData) => request('/expenses', { method: 'POST', body: JSON.stringify(expenseData) }),
-    getById: (id) => request(`/expenses/${id}`),
-    update: (id, data) => request(`/expenses/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
-    delete: (id) => request(`/expenses/${id}`, { method: 'DELETE' })
-  }
+    getAll: (groupId = null, signal) =>
+      client.get("/expenses", {
+        params: groupId ? { groupId } : {},
+        signal,
+      }),
+
+    create: (expenseData) =>
+      client.post("/expenses", expenseData),
+
+    getById: (id) =>
+      client.get(`/expenses/${id}`),
+
+    update: (id, data) =>
+      client.put(`/expenses/${id}`, data),
+
+    delete: (id) =>
+      client.delete(`/expenses/${id}`),
+  },
+};
+
+export const sharing = {
+  profile: () => client.get('/groups/upi'),
+  save: data => client.put('/groups/upi',data),
+  invite: (id,method) => client.request({method,url:'/groups/'+id+'/invite'}),
+  join: code => client.post('/groups/join',{code}),
+  plan: id => client.get('/groups/'+id+'/payments'),
+  report: (id,{from,to,amount,guest}) => client.post('/groups/'+id+'/payments',{from,to,amount,guest}),
+  respond: (id,pid,state) => client.patch('/groups/'+id+'/payments/'+pid,{state})
 };

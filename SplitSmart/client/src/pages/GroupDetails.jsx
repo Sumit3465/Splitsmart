@@ -1,11 +1,19 @@
+import {Invite,Pay,PaymentHistory} from "../components/Sharing";
+import {sharing} from "../services/api";
+import { CreateGroupModal } from "../components/CreateGroupModal";
+import { useAuth } from '../context/AuthContext';
 import React, { useState, useEffect } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useNavigate } from 'react-router-dom';
 import { api } from '../services/api';
 import { AddExpenseModal } from '../components/AddExpenseModal';
 import { Plus, ArrowLeft, Trash2, CheckCircle2, ArrowRight, Zap, RefreshCw, AlertCircle, Calendar } from 'lucide-react';
 
 export const GroupDetails = () => {
   const { id } = useParams();
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const [editing, setEditing] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [group, setGroup] = useState(null);
   const [expenses, setExpenses] = useState([]);
   const [balances, setBalances] = useState([]);
@@ -15,6 +23,12 @@ export const GroupDetails = () => {
   const [isExpenseModalOpen, setIsExpenseModalOpen] = useState(false);
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
+
+  useEffect(() => {
+    if (!successMsg) return;
+    const timer = setTimeout(() => setSuccessMsg(''), 4000);
+    return () => clearTimeout(timer);
+  }, [successMsg]);
 
   const loadGroupData = async () => {
     try {
@@ -26,27 +40,12 @@ export const GroupDetails = () => {
         api.groups.getBalances(id)
       ]);
 
+      setSettlementPlan(null);
       setGroup(groupData);
       setExpenses(expensesData || []);
       setBalances(balancesData?.balances || []);
 
-      // Also fetch any existing settlement plan
-      try {
-        const settleData = await api.groups.getSettlements(id);
-        if (settleData && settleData.settlements && settleData.settlements.length > 0) {
-          setSettlementPlan({
-            transactions: settleData.settlements.map(s => ({
-              from: s.from?._id || s.from,
-              fromName: s.from?.name || 'Member',
-              to: s.to?._id || s.to,
-              toName: s.to?.name || 'Member',
-              amount: s.amount
-            }))
-          });
-        }
-      } catch (e) {
-        console.warn('No saved settlements found yet');
-      }
+      setSettlementPlan(await sharing.plan(id));
     } catch (err) {
       setError(err.message || 'Failed to load group details');
     } finally {
@@ -65,10 +64,9 @@ export const GroupDetails = () => {
     try {
       setSettling(true);
       setError('');
-      const result = await api.groups.settle(id);
-      setSettlementPlan(result);
+      await api.groups.settle(id);
+      await loadGroupData();
       setSuccessMsg('Settlement plan generated & saved to database!');
-      setTimeout(() => setSuccessMsg(''), 4000);
     } catch (err) {
       setError(err.message || 'Failed to generate settlement plan');
     } finally {
@@ -83,7 +81,6 @@ export const GroupDetails = () => {
       // Refresh expenses and balances
       loadGroupData();
       setSuccessMsg('Expense deleted successfully');
-      setTimeout(() => setSuccessMsg(''), 3000);
     } catch (err) {
       setError(err.message || 'Failed to delete expense');
     }
@@ -91,7 +88,7 @@ export const GroupDetails = () => {
 
   if (loading) {
     return (
-      <div className="main-content" style={{ textAlign: 'center', padding: '60px' }}>
+      <div className="main-content group-view" style={{ textAlign: 'center', padding: '60px' }}>
         <p style={{ color: 'var(--text-muted)' }}>Loading group details...</p>
       </div>
     );
@@ -99,13 +96,13 @@ export const GroupDetails = () => {
 
   if (!group) {
     return (
-      <div className="main-content">
+      <div className="main-content group-view">
         <div className="card" style={{ textAlign: 'center', padding: '40px' }}>
           <h3>Group Not Found</h3>
           <p style={{ color: 'var(--text-muted)', margin: '12px 0 20px' }}>
             This group does not exist or you do not have permission to access it.
           </p>
-          <Link to="/" className="btn btn-primary">Back to Dashboard</Link>
+          <Link to="/dashboard" className="btn btn-primary">Back to Dashboard</Link>
         </div>
       </div>
     );
@@ -113,15 +110,51 @@ export const GroupDetails = () => {
 
   const totalSpent = expenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
 
+  const canDelete = user?._id && (group.createdBy?._id ?? group.createdBy) === user._id;
+
+  async function deleteGroup() {
+    if (!canDelete || deleting || group._id !== id) return;
+    if (!window.confirm(`Delete “${group.name}” for everyone? This permanently removes all its expenses, settlements and guest records. Registered accounts are kept. This cannot be undone.`)) return;
+    setDeleting(true);
+    setError('');
+    try {
+      await api.groups.delete(group._id);
+      navigate('/dashboard', { replace: true });
+    } catch (err) {
+      setError(err.message || 'Could not delete this group.');
+      setDeleting(false);
+    }
+  }
+
   return (
-    <div className="main-content">
-      <Link to="/" style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', color: 'var(--text-muted)', textDecoration: 'none', marginBottom: '16px', fontSize: '0.88rem', fontWeight: 600 }}>
+    <div className="main-content group-view">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+      <Link to="/dashboard" style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', color: 'var(--text-muted)', textDecoration: 'none', fontSize: '0.88rem', fontWeight: 600 }}>
         <ArrowLeft size={16} /> Back to Groups
       </Link>
 
+      {canDelete && group._id === id && (
+        <div className="flex flex-wrap gap-2">
+        <Invite key={id} id={id} name={group.name}/>
+        <button type="button" className="btn btn-outline btn-sm" disabled={deleting || settling}
+          onClick={() => setEditing(true)}>Edit group</button>
+        <button type="button" className="btn btn-outline btn-sm" style={{color:'#fca5a5'}}
+          disabled={deleting || settling} onClick={deleteGroup}>
+          <Trash2 size={15} /> {deleting ? 'Deleting…' : 'Delete Group'}
+        </button>
+        </div>
+      )}
+      </div>
+      {canDelete && group._id === id && <CreateGroupModal isOpen={editing} initial={group}
+        expenses={expenses} onClose={() => setEditing(false)}
+        onGroupCreated={updated => {
+          setGroup(updated);
+          setSuccessMsg('Group updated.');
+          loadGroupData();
+        }}/>}
       {/* Header Card */}
       <div className="card" style={{ marginBottom: '28px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '20px' }}>
+        <div className="group-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '20px' }}>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
               <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: 'var(--accent-soft)', color: 'var(--accent)', display: 'grid', placeItems: 'center', fontSize: '1.4rem' }}>
@@ -168,14 +201,14 @@ export const GroupDetails = () => {
       </div>
 
       {error && (
-        <div className="alert alert-error">
+        <div role="alert" className="alert alert-error">
           <AlertCircle size={18} />
           <span>{error}</span>
         </div>
       )}
 
       {successMsg && (
-        <div className="alert alert-success">
+        <div role="status" className="alert alert-success">
           <CheckCircle2 size={18} />
           <span>{successMsg}</span>
         </div>
@@ -183,7 +216,7 @@ export const GroupDetails = () => {
 
       {/* Settlement Plan Section (Rendered from Backend API) */}
       <div className="card" style={{ marginBottom: '28px', background: 'linear-gradient(135deg, var(--card), var(--bg-soft))' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+        <div className="group-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
             <Zap size={20} style={{ color: 'var(--accent)' }} />
             <h2>Optimized Settlement Plan</h2>
@@ -194,12 +227,12 @@ export const GroupDetails = () => {
           </button>
         </div>
 
-        {settlementPlan && settlementPlan.transactions && settlementPlan.transactions.length > 0 ? (
+        {!settlementPlan ? <p>Payment plan unavailable. Refresh to retry.</p> : settlementPlan.transactions && settlementPlan.transactions.length > 0 ? (
           <div style={{ display: 'grid', gap: '12px' }}>
-            {settlementPlan.transactions.map((tx, idx) => (
+            {settlementPlan.transactions.map(tx => (
+              <div key={tx.from+tx.to}>
               <div
-                key={idx}
-                style={{
+                className="group-row" style={{
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
@@ -214,12 +247,14 @@ export const GroupDetails = () => {
                   <span style={{ color: 'var(--text-muted)' }}>pays</span>
                   <span style={{ fontWeight: 700, color: '#6ee7b7' }}>{tx.toName}</span>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <div className="group-row" style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                   <ArrowRight size={16} style={{ color: 'var(--text-faint)' }} />
                   <span style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--accent)', fontFamily: 'var(--font-mono)' }}>
                     ₹{tx.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                   </span>
                 </div>
+              </div>
+              <Pay id={id} tx={tx} history={settlementPlan.history} reload={loadGroupData}/>
               </div>
             ))}
           </div>
@@ -227,13 +262,16 @@ export const GroupDetails = () => {
           <div style={{ textAlign: 'center', padding: '24px', color: 'var(--text-muted)', fontSize: '0.9rem' }}>
             {expenses.length === 0
               ? 'Add expenses to generate a settlement plan.'
-              : 'All members are currently settled up! No payments needed.'}
+              : balances.some(b => Number(b.balance) !== 0)
+                ? 'Balances are outstanding. Select Settle Up to calculate payments.'
+                : 'All members are currently settled up! No payments needed.'}
           </div>
         )}
+        {settlementPlan && <PaymentHistory id={id} me={user._id} history={settlementPlan.history} reload={loadGroupData}/>}
       </div>
 
       {/* Two Column Layout: Member Balances & Expense History */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '24px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))', gap: '24px' }}>
         {/* Member Balances */}
         <div className="card">
           <h2 style={{ fontSize: '1.25rem', marginBottom: '16px' }}>Member Balances</h2>
@@ -245,7 +283,7 @@ export const GroupDetails = () => {
               return (
                 <div
                   key={b.memberId}
-                  style={{
+                  className="group-row" style={{
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
@@ -288,7 +326,7 @@ export const GroupDetails = () => {
 
         {/* Expenses List */}
         <div className="card">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+          <div className="group-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
             <h2 style={{ fontSize: '1.25rem' }}>Expense Ledger</h2>
             <button onClick={() => setIsExpenseModalOpen(true)} className="btn btn-outline btn-sm">
               <Plus size={14} /> Add
@@ -303,7 +341,7 @@ export const GroupDetails = () => {
             <div style={{ display: 'grid', gap: '10px' }}>
               {expenses.map((exp) => (
                 <div
-                  key={exp._id}
+                  className="group-row" key={exp._id}
                   style={{
                     padding: '14px 16px',
                     borderRadius: 'var(--radius-md)',
@@ -315,7 +353,7 @@ export const GroupDetails = () => {
                   }}
                 >
                   <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <div className="group-row" style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                       <strong style={{ fontSize: '0.95rem' }}>{exp.description}</strong>
                       <span className="badge badge-orange" style={{ fontSize: '0.65rem' }}>
                         {exp.category || 'General'}
@@ -353,7 +391,6 @@ export const GroupDetails = () => {
         onExpenseAdded={() => {
           loadGroupData();
           setSuccessMsg('Expense added successfully!');
-          setTimeout(() => setSuccessMsg(''), 3000);
         }}
       />
     </div>

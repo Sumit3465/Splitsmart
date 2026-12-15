@@ -6,7 +6,7 @@ const optimizeSettlements = require("../algorithms/settlement");
 
 // Helper: Calculate group balances from MongoDB expenses
 async function calculateGroupBalancesHelper(groupId) {
-    const group = await Group.findById(groupId).populate("members", "name email");
+    const group = await Group.findById(groupId).select("+payments").populate("members", "name email");
     if (!group) return null;
 
     const expenses = await Expense.find({ group: groupId }).populate("paidBy", "name email").populate("participants", "name email");
@@ -53,9 +53,15 @@ async function calculateGroupBalancesHelper(groupId) {
         }
     }
 
+    const transfers = new Map();
+    for (const payment of group.payments) {
+        if (payment.state !== "confirmed") continue;
+        transfers.set(payment.from, (transfers.get(payment.from)||0) + payment.paise);
+        transfers.set(payment.to, (transfers.get(payment.to)||0) - payment.paise);
+    }
     // Convert to readable currency amounts and compute net balance
     return Object.values(balanceMap).map((item) => {
-        const netCents = item.paidCents - item.owedCents;
+        const netCents = item.paidCents - item.owedCents + (transfers.get(item.memberId)||0);
         return {
             memberId: item.memberId,
             name: item.name,
@@ -122,28 +128,7 @@ async function settleGroup(req, res) {
             return res.status(403).json({ message: "Not authorized to settle this group" });
         }
 
-        let balances = req.body.balances;
-
-        // If balances were not provided in request body, calculate them from database
-        if (!balances || !Array.isArray(balances) || balances.length === 0) {
-            balances = await calculateGroupBalancesHelper(groupId);
-        } else {
-            // Validate provided balances
-            for (const person of balances) {
-                if (!person.memberId || !mongoose.Types.ObjectId.isValid(person.memberId)) {
-                    return res.status(400).json({
-                        message: `Invalid member ID format for member: ${person.name || person.memberId}`
-                    });
-                }
-                if (typeof person.balance !== "number" || isNaN(person.balance)) {
-                    return res.status(400).json({
-                        message: "Each member balance must be a valid number"
-                    });
-                }
-            }
-        }
-
-        // Run optimized settlement algorithm
+        const balances = await calculateGroupBalancesHelper(groupId);
         const transactions = optimizeSettlements(balances);
 
         // Remove previous settlements for this group

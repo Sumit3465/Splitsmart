@@ -1,0 +1,8 @@
+.ss-share {display:grid; gap:14px; min-width:0; width:100%; overflow-wrap:anywhere; margin-block:18px}
+.ss-share p {color:var(--text-muted);font-size:.92rem;line-height:1.55}
+.ss-share input {display:block;margin-top:6px;width:100%;padding:12px;color:inherit;background:var(--bg-soft);border:1px solid var(--border);border-radius:10px}
+.ss-share .share-qr {width:min(250px,100%);margin:auto;image-rendering:pixelated}
+.share-line {display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.share-entry {border-top:1px solid var(--border);padding-top:14px}
+.ss-share [role=status],.share-entry p {color:#ffae76}
+.ss-share .btn {white-space:normal}

@@ -1,10 +1,11 @@
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
+if (!process.env.JWT_SECRET) throw new Error("Set JWT_SECRET in your server .env");
 
 // Helper to generate JWT token
-const generateToken = (id) => {
-    const secret = process.env.JWT_SECRET || "splitsmart_default_secret_2026";
-    return jwt.sign({ id }, secret, {
+const generateToken = (id, version) => {
+    const secret = process.env.JWT_SECRET;
+    return jwt.sign({ id, version }, secret, {
         expiresIn: "30d"
     });
 };
@@ -44,7 +45,8 @@ const registerUser = async (req, res) => {
                 _id: user._id,
                 name: user.name,
                 email: user.email,
-                token: generateToken(user._id)
+                createdAt: user.createdAt,
+                token: generateToken(user._id, user.sessionVersion)
             });
         } else {
             return res.status(400).json({ message: "Invalid user data" });
@@ -69,14 +71,18 @@ const loginUser = async (req, res) => {
         const normalizedEmail = email.trim().toLowerCase();
 
         // Find user by email
-        const user = await User.findOne({ email: normalizedEmail });
+        const user = await User.findOne({
+            email: normalizedEmail,
+            guestGroup: null
+        });
 
         if (user && (await user.matchPassword(password))) {
             return res.json({
                 _id: user._id,
                 name: user.name,
                 email: user.email,
-                token: generateToken(user._id)
+                createdAt: user.createdAt,
+                token: generateToken(user._id, user.sessionVersion)
             });
         } else {
             return res.status(401).json({ message: "Invalid email or password" });
@@ -105,22 +111,53 @@ const getMe = async (req, res) => {
 // @desc    Search users by email or name (for adding to groups)
 // @route   GET /api/auth/search?query=...
 // @access  Private
+// Search registered users by name or email
+// GET /api/auth/search?query=rahul
+// Access: Private
+
 const searchUsers = async (req, res) => {
     try {
         const query = req.query.query;
-        if (!query || query.trim().length === 0) {
+
+        if (
+            typeof query !== "string" ||
+            query.trim().length < 2 ||
+            query.length > 100
+        ) {
             return res.json([]);
         }
 
-        const regex = new RegExp(query.trim(), "i");
-        const users = await User.find({
-            $or: [{ email: regex }, { name: regex }]
-        }).select("_id name email").limit(10);
+        // Escape special characters
+        const safeQuery = query
+            .trim()
+            .replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-        return res.json(users);
+        // Case-insensitive search
+        const regex = new RegExp(safeQuery, "i");
+
+        const users = await User.find({
+            guestGroup: null,
+
+            // Exclude currently logged-in user
+            _id: { $ne: req.user._id },
+
+            // Search by name or email
+            $or: [
+                { name: regex },
+                { email: regex }
+            ]
+        })
+            .select("_id name email")
+            .limit(10);
+
+        return res.status(200).json(users);
+
     } catch (error) {
         console.error("Search users error:", error);
-        return res.status(500).json({ message: "Server error", error: error.message });
+
+        return res.status(500).json({
+            message: "Unable to search users"
+        });
     }
 };
 
@@ -129,4 +166,42 @@ module.exports = {
     loginUser,
     getMe,
     searchUsers
+};
+
+// Only allow edits to the authenticated user's display name.
+module.exports.updateProfile = async (req, res) => {
+    const name = req.body?.name;
+    if (typeof name !== "string" || !name.trim() || name.trim().length > 60) {
+        return res.status(400).json({message: "Enter a name between 1 and 60 characters."});
+    }
+    const profile = await User.findByIdAndUpdate(req.user._id,
+        { $set: {name: name.trim()} }, {new: true, runValidators: true})
+        .select("name email createdAt");
+    if (!profile) return res.status(404).json({message: "Account unavailable."});
+    return res.json(profile);
+};
+
+module.exports.changePassword = async (req, res) => {
+    const {currentPassword, newPassword} = req.body || {};
+    if (typeof currentPassword !== "string" || typeof newPassword !== "string" ||
+        newPassword.trim().length < 8 || Buffer.byteLength(newPassword) > 72) {
+        return res.status(400).json({message: "Use at least 8 characters and at most 72 bytes."});
+    }
+    const user = await User.findById(req.user._id);
+    if (!user || user.sessionVersion !== req.user.sessionVersion || !await user.matchPassword(currentPassword)) {
+        return res.status(400).json({message: "Check your current password."});
+    }
+    if (currentPassword === newPassword) {
+        return res.status(400).json({message: "Choose a different password."});
+    }
+    // The User save hook hashes the password. Reject concurrent changes.
+    user.$where = {password: user.password};
+    user.password = newPassword;
+    user.sessionVersion += 1;
+    try {
+        await user.save();
+    } catch {
+        return res.status(409).json({message: "Could not save. Sign in again and retry."});
+    }
+    return res.json({token: generateToken(user._id, user.sessionVersion)});
 };
