@@ -48,6 +48,8 @@ client.interceptors.response.use(
 export const api = {
   // Authentication
   auth: {
+    updateProfile: name => client.patch("/auth/me", {name}),
+    changePassword: data => client.put("/auth/password", data),
     register: (userData) =>
       client.post("/auth/register", userData),
 

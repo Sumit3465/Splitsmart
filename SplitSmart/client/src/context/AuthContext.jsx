@@ -32,7 +32,7 @@ export const AuthProvider = ({ children }) => {
   const login = async (email, password) => {
     const data = await api.auth.login({ email, password });
     localStorage.setItem('splitsmart_token', data.token);
-    setUser({ _id: data._id, name: data.name, email: data.email });
+    setUser({ _id: data._id, name: data.name, email: data.email, createdAt: data.createdAt });
     setToken(data.token);
     return data;
   };
@@ -40,9 +40,22 @@ export const AuthProvider = ({ children }) => {
   const register = async (name, email, password) => {
     const data = await api.auth.register({ name, email, password });
     localStorage.setItem('splitsmart_token', data.token);
-    setUser({ _id: data._id, name: data.name, email: data.email });
+    setUser({ _id: data._id, name: data.name, email: data.email, createdAt: data.createdAt });
     setToken(data.token);
     return data;
+  };
+
+  const updateProfile = async name => {
+    const profile = await api.auth.updateProfile(name);
+    setUser(previous => previous?._id === profile._id ? profile : previous);
+  };
+
+  const changePassword = async data => {
+    const result = await api.auth.changePassword(data);
+    if (localStorage.getItem('splitsmart_token') === token) {
+      localStorage.setItem('splitsmart_token', result.token);
+      setToken(result.token);
+    }
   };
 
   const logout = () => {
@@ -52,7 +65,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, token, loading, login, register, logout, isAuthenticated: Boolean(user) }}>
+    <AuthContext.Provider value={{ user, token, loading, login, register, logout, updateProfile, changePassword, isAuthenticated: Boolean(user) }}>
       {children}
     </AuthContext.Provider>
   );

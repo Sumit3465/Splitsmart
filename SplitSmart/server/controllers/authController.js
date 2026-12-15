@@ -1,10 +1,11 @@
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
+if (!process.env.JWT_SECRET) throw new Error("Set JWT_SECRET in your server .env");
 
 // Helper to generate JWT token
-const generateToken = (id) => {
-    const secret = process.env.JWT_SECRET || "splitsmart_default_secret_2026";
-    return jwt.sign({ id }, secret, {
+const generateToken = (id, version) => {
+    const secret = process.env.JWT_SECRET;
+    return jwt.sign({ id, version }, secret, {
         expiresIn: "30d"
     });
 };
@@ -44,7 +45,8 @@ const registerUser = async (req, res) => {
                 _id: user._id,
                 name: user.name,
                 email: user.email,
-                token: generateToken(user._id)
+                createdAt: user.createdAt,
+                token: generateToken(user._id, user.sessionVersion)
             });
         } else {
             return res.status(400).json({ message: "Invalid user data" });
@@ -79,7 +81,8 @@ const loginUser = async (req, res) => {
                 _id: user._id,
                 name: user.name,
                 email: user.email,
-                token: generateToken(user._id)
+                createdAt: user.createdAt,
+                token: generateToken(user._id, user.sessionVersion)
             });
         } else {
             return res.status(401).json({ message: "Invalid email or password" });
@@ -163,4 +166,42 @@ module.exports = {
     loginUser,
     getMe,
     searchUsers
+};
+
+// Only allow edits to the authenticated user's display name.
+module.exports.updateProfile = async (req, res) => {
+    const name = req.body?.name;
+    if (typeof name !== "string" || !name.trim() || name.trim().length > 60) {
+        return res.status(400).json({message: "Enter a name between 1 and 60 characters."});
+    }
+    const profile = await User.findByIdAndUpdate(req.user._id,
+        { $set: {name: name.trim()} }, {new: true, runValidators: true})
+        .select("name email createdAt");
+    if (!profile) return res.status(404).json({message: "Account unavailable."});
+    return res.json(profile);
+};
+
+module.exports.changePassword = async (req, res) => {
+    const {currentPassword, newPassword} = req.body || {};
+    if (typeof currentPassword !== "string" || typeof newPassword !== "string" ||
+        newPassword.trim().length < 8 || Buffer.byteLength(newPassword) > 72) {
+        return res.status(400).json({message: "Use at least 8 characters and at most 72 bytes."});
+    }
+    const user = await User.findById(req.user._id);
+    if (!user || user.sessionVersion !== req.user.sessionVersion || !await user.matchPassword(currentPassword)) {
+        return res.status(400).json({message: "Check your current password."});
+    }
+    if (currentPassword === newPassword) {
+        return res.status(400).json({message: "Choose a different password."});
+    }
+    // The User save hook hashes the password. Reject concurrent changes.
+    user.$where = {password: user.password};
+    user.password = newPassword;
+    user.sessionVersion += 1;
+    try {
+        await user.save();
+    } catch {
+        return res.status(409).json({message: "Could not save. Sign in again and retry."});
+    }
+    return res.json({token: generateToken(user._id, user.sessionVersion)});
 };

@@ -1,0 +1,13 @@
+.insights header,.plots{margin-bottom:28px}
+.insights .form-select{width:min(100%,230px)}
+.insights p{color:#afbad3;margin:10px 0 20px;line-height:1.55}
+.plots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.plots section{--tint:#ff914e}
+.plots section+section{--tint:#65dec0}
+.plot-bar{display:grid;grid-template-columns:1fr auto;text-align:left;gap:10px;width:100%;cursor:pointer;color:inherit;font:inherit;background:transparent;border:1px solid transparent;border-radius:12px;padding:12px}
+.plot-bar:hover,.plot-bar[aria-pressed=true]{background:#ffffff08}
+.plot-bar[aria-pressed=true]{border-color:var(--tint)}
+.plot-bar i{display:block;height:10px;border-radius:9px;background:#303851;grid-column:1/-1}
+.plot-bar i i{background:var(--tint)}
+@media(max-width:900px){.plots{grid-template-columns:100%}.navbar-inner,.nav-links{flex-wrap:wrap}}
+@media(max-width:480px){.plot-bar{grid-template-columns:100%}.insights .card{padding:16px}}

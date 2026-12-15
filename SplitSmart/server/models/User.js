@@ -18,6 +18,7 @@ const userSchema = new mongoose.Schema(
         },
 
         // Guest members belong to a specific group
+        sessionVersion: { type: Number, default: 0 },
         guestGroup: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "Group",

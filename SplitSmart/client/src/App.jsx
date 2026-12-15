@@ -1,3 +1,5 @@
+import { Profile } from "./pages/Profile";
+import { Analytics } from "./pages/Analytics";
 import { ExpenseHistory } from "./pages/ExpenseHistory";
 import { Landing } from "./pages/Landing";
 import React from "react";
@@ -38,6 +40,8 @@ function App() {
             <Route element={<ProtectedRoute />}>
               <Route path="dashboard" element={<Dashboard />} />
               <Route path="expenses" element={<ExpenseHistory />} />
+              <Route path="analytics" element={<Analytics />} />
+              <Route path="profile" element={<Profile />} />
 
               <Route
                 path="groups/:id"

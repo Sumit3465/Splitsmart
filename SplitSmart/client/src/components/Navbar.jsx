@@ -30,12 +30,13 @@ export const Navbar = () => {
                 <span>My Groups</span>
               </Link>
               <Link className="btn btn-outline btn-sm" to="/expenses">Expenses</Link>
-              <div className="user-pill">
+              <Link className="btn btn-outline btn-sm" to="/analytics">Analytics</Link>
+              <Link to="/profile" aria-label="My profile" className="user-pill profile-link">
                 <div className="user-avatar">
                   {user.name ? user.name.charAt(0).toUpperCase() : 'U'}
                 </div>
                 <span style={{ fontSize: '0.85rem', fontWeight: 600 }}>{user.name}</span>
-              </div>
+              </Link>
               <button onClick={handleLogout} className="btn btn-outline btn-sm" title="Log out">
                 <LogOut size={15} />
                 <span>Logout</span>

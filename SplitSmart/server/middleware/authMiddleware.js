@@ -11,12 +11,12 @@ const protect = async (req, res, next) => {
         try {
             token = req.headers.authorization.split(" ")[1];
 
-            const secret = process.env.JWT_SECRET || "splitsmart_default_secret_2026";
+            const secret = process.env.JWT_SECRET;
             const decoded = jwt.verify(token, secret);
 
             req.user = await User.findById(decoded.id).select("-password");
 
-            if (!req.user) {
+            if (!req.user || req.user.guestGroup || (decoded.version ?? 0) !== req.user.sessionVersion) {
                 return res.status(401).json({ message: "User not found with this token" });
             }
 
