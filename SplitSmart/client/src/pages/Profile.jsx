@@ -1,3 +1,4 @@
+import {UpiSettings} from "../components/Sharing";
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -82,6 +83,7 @@ export function Profile() {
       <button className="btn btn-outline" onClick={() => {logout();navigate('/login',{replace:true});}}>Sign out</button>
     </header>
     <AccountStats id={user._id}/>
+    <UpiSettings/>
     <div className="account-forms"><AccountForm/><AccountForm password/></div>
   </div>;
 }

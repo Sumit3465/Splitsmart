@@ -116,3 +116,13 @@ export const api = {
       client.delete(`/expenses/${id}`),
   },
 };
+
+export const sharing = {
+  profile: () => client.get('/groups/upi'),
+  save: data => client.put('/groups/upi',data),
+  invite: (id,method) => client.request({method,url:'/groups/'+id+'/invite'}),
+  join: code => client.post('/groups/join',{code}),
+  plan: id => client.get('/groups/'+id+'/payments'),
+  report: (id,{from,to,amount,guest}) => client.post('/groups/'+id+'/payments',{from,to,amount,guest}),
+  respond: (id,pid,state) => client.patch('/groups/'+id+'/payments/'+pid,{state})
+};

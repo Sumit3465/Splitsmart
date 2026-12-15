@@ -18,6 +18,7 @@ const userSchema = new mongoose.Schema(
         },
 
         // Guest members belong to a specific group
+        upiId: { type: String, select: false },
         sessionVersion: { type: Number, default: 0 },
         guestGroup: {
             type: mongoose.Schema.Types.ObjectId,
@@ -71,6 +72,7 @@ userSchema.methods.matchPassword = async function (
 userSchema.methods.toJSON = function () {
     const obj = this.toObject();
     delete obj.password;
+    delete obj.upiId;
     return obj;
 };
 

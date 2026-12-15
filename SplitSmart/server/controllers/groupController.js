@@ -125,7 +125,7 @@ const updateGroup = async (req, res) => {
     const groupId = req.params.id;
     const bad = message => res.status(400).json({message});
     if (!mongoose.isObjectIdOrHexString(groupId)) return bad("Invalid group ID");
-    const group = await Group.findById(groupId);
+    const group = await Group.findById(groupId).select("+payments");
     if (!group) return res.status(404).json({message:"Group not found"});
     const owner = String(group.createdBy);
     if (owner !== String(req.user._id)) {
@@ -156,6 +156,8 @@ const updateGroup = async (req, res) => {
 
     const removed = group.members.filter(id => !ids.has(String(id)));
     if (removed.length) {
+        if (group.payments.some(p => removed.some(id => [p.from,p.to].includes(String(id)))))
+            return res.status(409).json({message:"Members with payment history must stay in the group."});
         const affected = {$in:removed};
         if (await Expense.exists({group:groupId,$or:[{paidBy:affected},{participants:affected}]}) ||
             await Settlement.exists({group:groupId,$or:[{from:affected},{to:affected}]})) {

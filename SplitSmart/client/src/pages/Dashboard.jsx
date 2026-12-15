@@ -1,3 +1,4 @@
+import {JoinGroup} from "../components/Sharing";
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../services/api';
@@ -71,6 +72,7 @@ export const Dashboard = () => {
         <Plus size={18}/> Create group
       </button>
     </header>
+    <JoinGroup/>
     <section className="ov-stats" aria-label="All-time totals">
       {stats.map(([Icon, label, value]) => <div key={label}>
         <span><Icon size={19}/>{label}</span><strong>{value}</strong>

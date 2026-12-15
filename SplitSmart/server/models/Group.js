@@ -12,6 +12,17 @@ const groupSchema = new mongoose.Schema(
             trim: true,
             default: ""
         },
+        inviteHash: {type:String, select:false, index:true, sparse:true},
+        inviteExpires: {type:Date, select:false},
+        payments: {
+            select:false,
+            default:[],
+            type:[new mongoose.Schema({
+                from:String, to:String, fromName:String, toName:String,
+                paise:Number, state:{type:String,enum:['pending','confirmed','cancelled','rejected']},
+                guestReceipt:Boolean
+            }, {timestamps:true})]
+        },
         members: [
             {
                 type: mongoose.Schema.Types.ObjectId,

@@ -1,3 +1,5 @@
+import {Invite,Pay,PaymentHistory} from "../components/Sharing";
+import {sharing} from "../services/api";
 import { CreateGroupModal } from "../components/CreateGroupModal";
 import { useAuth } from '../context/AuthContext';
 import React, { useState, useEffect } from 'react';
@@ -38,27 +40,12 @@ export const GroupDetails = () => {
         api.groups.getBalances(id)
       ]);
 
+      setSettlementPlan(null);
       setGroup(groupData);
       setExpenses(expensesData || []);
       setBalances(balancesData?.balances || []);
 
-      // Also fetch any existing settlement plan
-      try {
-        const settleData = await api.groups.getSettlements(id);
-        if (settleData && settleData.settlements && settleData.settlements.length > 0) {
-          setSettlementPlan({
-            transactions: settleData.settlements.map(s => ({
-              from: s.from?._id || s.from,
-              fromName: s.from?.name || 'Member',
-              to: s.to?._id || s.to,
-              toName: s.to?.name || 'Member',
-              amount: s.amount
-            }))
-          });
-        }
-      } catch (e) {
-        console.warn('No saved settlements found yet');
-      }
+      setSettlementPlan(await sharing.plan(id));
     } catch (err) {
       setError(err.message || 'Failed to load group details');
     } finally {
@@ -77,8 +64,8 @@ export const GroupDetails = () => {
     try {
       setSettling(true);
       setError('');
-      const result = await api.groups.settle(id);
-      setSettlementPlan(result);
+      await api.groups.settle(id);
+      await loadGroupData();
       setSuccessMsg('Settlement plan generated & saved to database!');
     } catch (err) {
       setError(err.message || 'Failed to generate settlement plan');
@@ -148,6 +135,7 @@ export const GroupDetails = () => {
 
       {canDelete && group._id === id && (
         <div className="flex flex-wrap gap-2">
+        <Invite key={id} id={id} name={group.name}/>
         <button type="button" className="btn btn-outline btn-sm" disabled={deleting || settling}
           onClick={() => setEditing(true)}>Edit group</button>
         <button type="button" className="btn btn-outline btn-sm" style={{color:'#fca5a5'}}
@@ -239,11 +227,11 @@ export const GroupDetails = () => {
           </button>
         </div>
 
-        {settlementPlan && settlementPlan.transactions && settlementPlan.transactions.length > 0 ? (
+        {!settlementPlan ? <p>Payment plan unavailable. Refresh to retry.</p> : settlementPlan.transactions && settlementPlan.transactions.length > 0 ? (
           <div style={{ display: 'grid', gap: '12px' }}>
-            {settlementPlan.transactions.map((tx, idx) => (
+            {settlementPlan.transactions.map(tx => (
+              <div key={tx.from+tx.to}>
               <div
-                key={idx}
                 className="group-row" style={{
                   display: 'flex',
                   alignItems: 'center',
@@ -266,6 +254,8 @@ export const GroupDetails = () => {
                   </span>
                 </div>
               </div>
+              <Pay id={id} tx={tx} history={settlementPlan.history} reload={loadGroupData}/>
+              </div>
             ))}
           </div>
         ) : (
@@ -277,6 +267,7 @@ export const GroupDetails = () => {
                 : 'All members are currently settled up! No payments needed.'}
           </div>
         )}
+        {settlementPlan && <PaymentHistory id={id} me={user._id} history={settlementPlan.history} reload={loadGroupData}/>}
       </div>
 
       {/* Two Column Layout: Member Balances & Expense History */}

@@ -1,3 +1,4 @@
+import {InviteEntry} from "./components/Sharing";
 import { Profile } from "./pages/Profile";
 import { Analytics } from "./pages/Analytics";
 import { ExpenseHistory } from "./pages/ExpenseHistory";
@@ -27,6 +28,7 @@ function App() {
       <AuthProvider>
         <Routes>
           <Route path="/" element={<Landing />} />
+          <Route path="/join" element={<InviteEntry />} />
           {/* Shared layout */}
           <Route element={<AppLayout />}>
 
