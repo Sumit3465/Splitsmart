@@ -1,8 +1,34 @@
-.env
-.env.local
+# Dependencies
 node_modules/
-SplitSmart/node_modules/
-SplitSmart/client/node_modules/
-SplitSmart/client/dist/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Production builds
 dist/
+build/
+
+# Editor settings
+.vscode/
+.idea/
+
+# macOS files
 .DS_Store
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Testing
+coverage/
+
+# Cache and temporary files
+.cache/
+.vite/
+*.tmp
+*.temp

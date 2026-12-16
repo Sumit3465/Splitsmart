@@ -1,10 +1,10 @@
 # SplitSmart | Level 3 demonstration and code review
 
-SplitSmart records group expenses in rupees. A shared bill identifies who paid and who participated. Each person's balance is the amount they paid minus their assigned share. The app proposes transfers to clear those balances. It does not move money.
+SplitSmart records group expenses in rupees. A shared bill identifies who paid and who participated. Balances account for expense contributions, assigned shares and confirmed repayments. The app proposes transfers to clear those balances. It does not move money.
 
 ## Start the project
 
-Use a current Node.js 22 LTS installation and MongoDB locally or through Atlas. Run commands from the SplitSmart folder that contains both client and server. For a fresh checkout install dependencies with `npm ci` and `npm --prefix client ci`. The React entry point is client/src/main.jsx. Root HTML files belong to the earlier project.
+Use a current Node.js 22 LTS installation and MongoDB locally or through Atlas. Run commands from the c3 folder that contains both client and server. For a fresh checkout install dependencies with `npm ci` and `npm --prefix client ci`. The React entry point is client/src/main.jsx. Earlier HTML pages live in c1 and c2.
 
 Keep an existing working .env private. For a new development setup, create .env beside the root package.json using these keys.
 

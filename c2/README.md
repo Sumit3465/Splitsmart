@@ -1,8 +1,10 @@
-# SplitSmart — Phase 1
+# SplitSmart C2
 
-SplitSmart is a client-side JavaScript expense-sharing mini project. Phase 1 intentionally uses **HTML, CSS, vanilla JavaScript and LocalStorage only**. There is no backend, database, API, payment gateway or cloud authentication.
+Run the JavaScript UI by opening index.html. See the [repository guide](../README.md) for Express and Nodemon setup. The browser demo uses localStorage independently of the API.
 
-## Phase 1 syllabus alignment
+## Original browser demo notes
+
+### Browser features
 
 The project demonstrates:
 
@@ -19,7 +21,7 @@ The project demonstrates:
 - LocalStorage and browser data management
 - ES6 template literals, spread/rest and default parameters
 
-The later syllabus topics (Promises, async/await and Fetch/REST API integration) are intentionally **not required for Phase 1**.
+The browser demo runs locally.
 
 ## Main application pages
 
@@ -38,7 +40,7 @@ The later syllabus topics (Promises, async/await and Fetch/REST API integration)
 - `profile.html` — profile, storage, backup/restore and settings
 - `how-it-works.html` — product workflow and settlement explanation
 - `use-cases.html` — trips, roommates, restaurants, events, students and families
-- `help.html` — FAQ and Phase 1 limitations
+- `help.html` — FAQ and browser limitations
 - `about.html` — project and syllabus overview
 
 ## Local account note
@@ -68,4 +70,4 @@ Money is handled internally in integer cents/paise-equivalent units so equal and
 - Dashboard redesigned as a modern command-center layout with a net-position hero, quick actions, recent activity panels and contextual insights.
 - App navigation is now fully hidden by default on desktop and mobile; the hamburger button opens it as an overlay.
 - Navigation closes when a link is selected, the overlay is clicked, or Escape is pressed.
-- Dashboard remains fully local/Phase-1 compliant and uses LocalStorage only.
+- Dashboard remains local and uses LocalStorage only.
