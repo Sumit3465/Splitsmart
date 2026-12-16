@@ -1,20 +1,17 @@
 {
   "name": "splitsmart",
   "version": "2.0.0",
-  "description": "SplitSmart — Modern expense-sharing web application. Phase 1 (Vanilla JS & LocalStorage) + Phase 2 (React, Express, Node.js, MongoDB & JWT).",
+  "description": "SplitSmart C2 with vanilla JavaScript, local storage and a separate Express API.",
   "main": "server/server.js",
   "scripts": {
     "start": "node server/server.js",
     "dev": "nodemon server/server.js",
-    "test": "node server/comprehensive_test.js",
-    "client": "npm --prefix client run dev",
-    "build:client": "npm --prefix client run build"
+    "test": "node server/comprehensive_test.js"
   },
   "keywords": [
     "expense-sharing",
     "splitwise",
     "mern",
-    "react",
     "nodejs",
     "mongodb"
   ],
